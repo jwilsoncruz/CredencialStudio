@@ -42,7 +42,7 @@ h3{font-size:13px;margin:12px 0 6px}
 <div class="tabs" id="tabs"></div><div class="row" id="sides"></div><div id="panel"></div></aside>
 <div id="stage"></div></main>
 <div id="gd" onclick="if(event.target==this)guide(0)"><div><button class="p" style="position:sticky;top:0;float:right;z-index:2" onclick="guide(0)">✕ Cerrar</button><h2 style="margin-top:0">Guía de inicio rápido</h2><ol>
-<li><b>Tarjeta:</b> elige una plantilla y el tamaño (CR80, gafete, A6… o medidas propias en mm).</li>
+<li><b>Contenido:</b> escribe aquí el nombre, cargo, foto, logo y QR de cada lado. Es la forma más fácil de editar.</li><li><b>Tarjeta:</b> elige una plantilla y el tamaño (CR80, gafete, A6… o medidas propias en mm).</li>
 <li><b>Anverso / Reverso:</b> toca el lado que quieres editar (arriba del panel o sobre la tarjeta).</li>
 <li><b>Fondo y Marca de agua:</b> colores, degradado, imagen de fondo, texto o logo translúcido.</li>
 <li><b>Elementos:</b> agrega texto, foto, logo, QR o formas. Arrástralos en la vista previa y cambia el tamaño con el cuadro azul. Para la foto usa Zoom y Mover X/Y para recortar y centrar.</li>
@@ -50,11 +50,11 @@ h3{font-size:13px;margin:12px 0 6px}
 <li><b>⚙ Configuración:</b> ocúltala para ver la tarjeta grande. En el celular la vista previa queda fija arriba mientras editas abajo. Usa <b>Ajustar</b>, <b>Ver ambos / Solo lado activo</b> y ↶ ↷ para deshacer.</li><li><b>Atajos:</b> doble toque en un texto para editarlo; flechas mueven el elemento; Supr lo borra; las guías azules marcan el centro.</li><li><b>Lote:</b> pega una lista (Nombre;Cargo;ID) y usa {nombre}, {cargo}, {id} en los textos o el QR para generar todas las credenciales en un PDF.</li><li>Tu trabajo se guarda solo en este navegador; también puedes guardar/abrir un proyecto .json.</li></ol>
 <p style="color:var(--mu)">Versión <span class="vv"></span></p><button class="p" onclick="guide(0)">Entendido</button></div></div>
 <script>
-addEventListener('keydown',e=>{if(e.key=='Escape')guide(0)});const VER='1.2.0',MM=3.7795,$=s=>document.querySelector(s);
+addEventListener('keydown',e=>{if(e.key=='Escape')guide(0)});const VER='1.3.0',MM=3.7795,$=s=>document.querySelector(s);
 $('#ver').textContent='v'+VER;document.querySelector('.vv').textContent=VER;
 const FONTS=['Montserrat','Poppins','Roboto','Oswald','Playfair Display','Bebas Neue','Pacifico','Lobster','Georgia','Arial','Courier New'];
 const SIZES={'CR80 horizontal 85.6×54':[85.6,54],'CR80 vertical 54×85.6':[54,85.6],'Gafete 4×3 in':[101.6,76.2],'Gafete 3×4 in vertical':[76.2,101.6],'A7 vertical 74×105':[74,105],'A6 vertical 105×148':[105,148],'Gafete 90×120':[90,120]};
-let uid=1,S,cur='f',sel=null,tab='card',zoom=2.2,vmode='2',gdn=0,hist=[],rd=[];
+let uid=1,S,cur='f',sel=null,tab='dat',zoom=2.2,vmode='2',gdn=0,hist=[],rd=[];
 const E=(t,o)=>Object.assign({id:uid++,t,x:5,y:5,w:30,h:8,rot:0,op:100},o);
 const T=o=>E('text',Object.assign({txt:'Texto',font:'Montserrat',size:10,color:'#111111',bold:0,ital:0,al:'left',ls:0,up:0},o));
 const I=o=>E('img',Object.assign({src:'',shape:'rect',bw:0,bc:'#ffffff',z:100,ox:0,oy:0,w:20,h:24,fit:'cover'},o));
@@ -102,6 +102,7 @@ const Rg=(p,l,mn,mx,st=1)=>F(p,l,'range',`min="${mn}" max="${mx}" step="${st}"`)
 const Sl=(p,l,o)=>`<label>${l}<select data-p="${p}">${o.map(x=>Array.isArray(x)?`<option value="${x[0]}">${x[1]}</option>`:`<option>${x}</option>`).join('')}</select></label>`;
 const fo=FONTS;
 function panel(){let h='';const sd=S.sides[cur];
+if(tab=='dat'){h='<p style="color:var(--mu);font-size:12px">Escribe aquí los textos y sube las fotos de cada lado. Se ven al instante en la vista previa.</p>';for(const k of['f','b']){h+=`<h3>${k=='f'?'Anverso':'Reverso'}</h3>`;S.sides[k].els.forEach((e,i)=>{const p=`s.sides.${k}.els.${i}.`;if(e.t=='text')h+=`<label>Texto ${i+1}<textarea data-p="${p}txt" rows="${e.txt.length>30?3:1}"></textarea></label>`;if(e.t=='img')h+=F(p+'src',(e.h>=e.w?'Foto ':'Logo / imagen ')+(i+1)+' (subir)','file','accept="image/*"');if(e.t=='qr')h+=F(p+'data','Contenido del QR '+(i+1))})}}
 if(tab=='card')h=`<h3>Plantilla</h3><div class="row"><select id="tpl"><option value="0">Corporativa</option><option value="1">Fiesta</option><option value="2">Evento / Staff</option></select><button onclick="init(+$('#tpl').value);draw();panel();save()">Aplicar</button></div>
 <h3>Tamaño</h3><div class="row"><select id="preset"><option value="">Elegir tamaño común…</option>${Object.keys(SIZES).map(k=>`<option>${k}</option>`).join('')}</select></div>
 <div class="row">${N('s.w','Ancho (mm)',20,300)}${N('s.h','Alto (mm)',20,300)}${N('s.r','Esquinas (mm)',0,30)}</div>
@@ -124,7 +125,7 @@ if(tab=='exp')h=`<h3>Imagen PNG</h3><div class="row"><label>Resolución<select i
 <h3>PDF</h3><div class="row"><button class="p" onclick="expPDF(0)">PDF tamaño exacto (2 págs.)</button></div><div class="row"><button class="p" onclick="expPDF(1)">PDF hoja A4 con marcas de corte</button></div><p style="color:var(--mu);font-size:12px">En la hoja A4 el reverso sale espejado en columnas para imprimir a doble cara (voltear por el borde largo). Imprime al 100 %.</p>
 <h3>Proyecto</h3><div class="row"><button onclick="expJSON()">Guardar .json</button><label>Abrir .json<input id="oj" type="file" accept=".json"></label></div><p id="msg" style="color:var(--mu)"></p>`;
 $('#panel').innerHTML=h;$('#panel').querySelectorAll('[data-p]').forEach(i=>{const v=gp(i.dataset.p);if(i.type=='file')return;if(i.type=='checkbox')i.checked=!!v;else i.value=v})
-$('#tabs').innerHTML=[['card','Tarjeta'],['bg','Fondo'],['wm','Marca agua'],['el','Elementos'],['lot','Lote'],['exp','Exportar']].map(t=>`<button class="${tab==t[0]?'on':''}" onclick="tab='${t[0]}';panel()">${t[1]}</button>`).join('');
+$('#tabs').innerHTML=[['dat','Contenido'],['card','Tarjeta'],['bg','Fondo'],['wm','Marca agua'],['el','Elementos'],['lot','Lote'],['exp','Exportar']].map(t=>`<button class="${tab==t[0]?'on':''}" onclick="tab='${t[0]}';panel()">${t[1]}</button>`).join('');
 $('#sides').innerHTML=['f','b'].map(k=>`<button class="${cur==k?'on':''}" onclick="cur='${k}';sel=null;draw();panel()">${k=='f'?'Anverso':'Reverso'}</button>`).join('')}
 function swap(){const a=S.sides.f,b=S.sides.b;b.bg=JSON.parse(JSON.stringify(a.bg));b.wm=JSON.parse(JSON.stringify(a.wm));draw();panel();save()}
 function add(t){const e={text:T({txt:'Nuevo texto',x:5,y:5}),img:I({x:5,y:5}),qr:Q({x:5,y:5}),rect:R({x:5,y:5,w:30,h:10})}[t];S.sides[cur].els.push(e);sel=e.id;tab='el';draw();panel();save()}
@@ -168,5 +169,5 @@ else{const pw=210,ph=297,g=4,m=8,cols=Math.max(1,Math.floor((pw-2*m+g)/(W+g))),r
 for(let pg=0;pg<2;pg++){if(pg)p.addPage();p.setDrawColor(120);p.setLineWidth(.1);for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const x=ox+(pg?cols-1-c:c)*(W+g),y=oy+r*(H+g);p.addImage(pg?b:f,'PNG',x,y,W,H);const q=2;[[x,y],[x+W,y],[x,y+H],[x+W,y+H]].forEach(([a,d],i)=>{const sx=i%2?1:-1,sy=i<2?-1:1;p.line(a,d,a+sx*q,d);p.line(a,d,a,d+sy*q)})}}}
 await sv(sheet?'credenciales-A4.pdf':'credencial.pdf',p.output('blob'))}
 function expJSON(){sv('credencial.json',new Blob([JSON.stringify({S,uid})],{type:'application/json'}))}
-draw();panel();fit();hist.push(JSON.stringify({S,uid}));try{if(!localStorage.getItem('cred1g'))guide(1)}catch(e){guide(1)}
+draw();panel();fit();hist.push(JSON.stringify({S,uid}));
 </script></body></html>
