@@ -15,7 +15,8 @@ header h1{font-size:16px;margin:0;flex:1}header small{color:var(--mu)}
 main{display:flex;min-height:calc(100vh - 50px)}
 aside{width:350px;max-width:100%;background:var(--pn);border-right:1px solid var(--bd);padding:10px;overflow:auto;max-height:calc(100vh - 50px)}
 #stage{flex:1;background:var(--st);padding:14px;overflow:auto;display:flex;flex-wrap:wrap;gap:24px;align-content:flex-start;justify-content:center}
-@media(max-width:820px){main{flex-direction:column}aside{width:100%;max-height:none;border-right:0;border-bottom:1px solid var(--bd)}}
+body.nocfg aside{display:none}.sf{position:absolute;inset:3mm;border:.25mm dashed #e91e63;pointer-events:none;opacity:.7}.cx{position:absolute;left:50%;top:0;bottom:0;border-left:.2mm dashed #09f;pointer-events:none}.cy{position:absolute;top:50%;left:0;right:0;border-top:.2mm dashed #09f;pointer-events:none}
+@media(max-width:820px){main{flex-direction:column}#stage{order:-1;position:sticky;top:0;z-index:5;height:44vh;flex:none;padding:8px;gap:10px;flex-wrap:nowrap;justify-content:flex-start;border-bottom:2px solid var(--ac)}body.nocfg #stage{height:calc(100vh - 56px)}aside{width:100%;max-height:none;border-right:0}}
 button,select,input,textarea{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--bd);border-radius:6px;padding:5px 8px}
 button{cursor:pointer}button.p{background:var(--ac);color:#fff;border-color:var(--ac)}button.on{border-color:var(--ac);color:var(--ac);font-weight:700}
 .tabs,.row{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}
@@ -35,7 +36,7 @@ h3{font-size:13px;margin:12px 0 6px}
 #gd li{margin:6px 0}
 </style></head><body>
 <header><h1>🪪 Creador de Credenciales <small id="ver"></small></h1>
-<button onclick="guide(1)">❓ Guía rápida</button><button onclick="th()">🌓</button></header>
+<button onclick="cfg()">⚙ Configuración</button><button onclick="und()" title="Deshacer">↶</button><button onclick="red()" title="Rehacer">↷</button><select id="vsel" onchange="vmode=this.value;draw();fit()"><option value="2">Ver ambos</option><option value="1">Solo lado activo</option></select><button onclick="fit()">Ajustar</button><button onclick="guide(1)">❓ Guía</button><button onclick="th()">🌓</button></header>
 <main><aside>
 <div class="tabs" id="tabs"></div><div class="row" id="sides"></div><div id="panel"></div></aside>
 <div id="stage"></div></main>
@@ -45,14 +46,14 @@ h3{font-size:13px;margin:12px 0 6px}
 <li><b>Fondo y Marca de agua:</b> colores, degradado, imagen de fondo, texto o logo translúcido.</li>
 <li><b>Elementos:</b> agrega texto, foto, logo, QR o formas. Arrástralos en la vista previa y cambia el tamaño con el cuadro azul. Para la foto usa Zoom y Mover X/Y para recortar y centrar.</li>
 <li><b>Exportar:</b> PNG de cada lado, PDF a tamaño exacto, o PDF hoja A4 con varias tarjetas y marcas de corte (el reverso sale espejado para imprimir a doble cara).</li>
-<li>Tu trabajo se guarda solo en este navegador; también puedes guardar/abrir un proyecto .json.</li></ol>
+<li><b>⚙ Configuración:</b> ocúltala para ver la tarjeta grande. En el celular la vista previa queda fija arriba mientras editas abajo. Usa <b>Ajustar</b>, <b>Ver ambos / Solo lado activo</b> y ↶ ↷ para deshacer.</li><li><b>Atajos:</b> doble toque en un texto para editarlo; flechas mueven el elemento; Supr lo borra; las guías azules marcan el centro.</li><li><b>Lote:</b> pega una lista (Nombre;Cargo;ID) y usa {nombre}, {cargo}, {id} en los textos o el QR para generar todas las credenciales en un PDF.</li><li>Tu trabajo se guarda solo en este navegador; también puedes guardar/abrir un proyecto .json.</li></ol>
 <p style="color:var(--mu)">Versión <span class="vv"></span></p><button class="p" onclick="guide(0)">Entendido</button></div></div>
 <script>
-const VER='1.0.0',MM=3.7795,$=s=>document.querySelector(s);
+const VER='1.1.0',MM=3.7795,$=s=>document.querySelector(s);
 $('#ver').textContent='v'+VER;document.querySelector('.vv').textContent=VER;
 const FONTS=['Montserrat','Poppins','Roboto','Oswald','Playfair Display','Bebas Neue','Pacifico','Lobster','Georgia','Arial','Courier New'];
 const SIZES={'CR80 horizontal 85.6×54':[85.6,54],'CR80 vertical 54×85.6':[54,85.6],'Gafete 4×3 in':[101.6,76.2],'Gafete 3×4 in vertical':[76.2,101.6],'A7 vertical 74×105':[74,105],'A6 vertical 105×148':[105,148],'Gafete 90×120':[90,120]};
-let uid=1,S,cur='f',sel=null,tab='card',zoom=2.2;
+let uid=1,S,cur='f',sel=null,tab='card',zoom=2.2,vmode='2',gdn=0,hist=[],rd=[];
 const E=(t,o)=>Object.assign({id:uid++,t,x:5,y:5,w:30,h:8,rot:0,op:100},o);
 const T=o=>E('text',Object.assign({txt:'Texto',font:'Montserrat',size:10,color:'#111111',bold:0,ital:0,al:'left',ls:0,up:0},o));
 const I=o=>E('img',Object.assign({src:'',shape:'rect',bw:0,bc:'#ffffff',z:100,ox:0,oy:0,w:20,h:24,fit:'cover'},o));
@@ -67,23 +68,30 @@ b:side('#fff3e0','#ffe0b2',sc([Q({x:5,y:7,w:24,h:24}),T({txt:'Credencial persona
 return{f:side('#ffffff','#ffffff',sc([R({x:0,y:0,w:85.6,h:13,c:'#0d47a1'}),T({txt:'EMPRESA S.A.',size:12,bold:1,color:'#ffffff',x:5,y:2.5,w:75,h:8}),I({shape:'round',x:5,y:17,w:24,h:30}),T({txt:'Nombre Apellido',size:13,bold:1,color:'#0d47a1',x:33,y:19,w:50,h:9}),T({txt:'Cargo / Puesto',size:9,color:'#444444',x:33,y:29,w:50,h:6}),T({txt:'ID: 000123',size:8,color:'#666666',x:33,y:37,w:50,h:5}),R({x:0,y:50,w:85.6,h:4,c:'#0d47a1'})])),
 b:side('#f5f7fa','#f5f7fa',sc([Q({x:5,y:8,w:26,h:26}),T({txt:'Esta credencial es personal e intransferible. Si la encuentra, devuélvala a la empresa.',size:7,x:36,y:8,w:46,h:24}),R({x:0,y:46,w:85.6,h:8,c:'#0d47a1'}),T({txt:'www.empresa.com',size:7,color:'#ffffff',x:5,y:48.5,w:75,h:5,al:'center'})]))}}
 function init(n){S.sides=tpl(n);sel=null}
-S={w:85.6,h:54,r:3,sides:null};try{const j=JSON.parse(localStorage.getItem('cred1'));if(j&&j.S){S=j.S;uid=j.uid}else init(0)}catch(e){init(0)}
+S={w:85.6,h:54,r:3,sides:null};try{const j=JSON.parse(localStorage.getItem('cred1'));if(j&&j.S){S=j.S;uid=j.uid}else init(0)}catch(e){init(0)}if(!S.batch)S.batch={txt:'Ana Pérez;Gerente;001\nLuis Rojas;Soporte;002',on:0,i:0};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const qc={};function qrURL(d,c,bg){const k=d+c+bg;if(qc[k])return qc[k];try{const q=qrcode(0,'M');q.addData(d||' ');q.make();const n=q.getModuleCount(),s=8,cv=document.createElement('canvas');cv.width=cv.height=(n+2)*s;const x=cv.getContext('2d');x.fillStyle=bg;x.fillRect(0,0,cv.width,cv.height);x.fillStyle=c;for(let r=0;r<n;r++)for(let k2=0;k2<n;k2++)if(q.isDark(r,k2))x.fillRect((k2+1)*s,(r+1)*s,s,s);return qc[k]=cv.toDataURL()}catch(e){return ''}}
-function elHTML(e,s,pv){let st=`left:${e.x}mm;top:${e.y}mm;width:${e.w}mm;height:${e.h}mm;opacity:${e.op/100};transform:rotate(${e.rot}deg);`,i='';
-if(e.t=='text'){st+=`font:${e.ital?'italic ':''}${e.bold?700:400} ${e.size}pt '${e.font}',sans-serif;color:${e.color};text-align:${e.al};letter-spacing:${e.ls}px;line-height:1.15;white-space:pre-wrap;overflow:hidden;${e.up?'text-transform:uppercase;':''}`;i=esc(e.txt)}
+const sub=(s,r)=>r?String(s).replace(/\{(nombre|cargo|id|extra)\}/gi,(m,k)=>r[{nombre:0,cargo:1,id:2,extra:3}[k.toLowerCase()]]||''):s;
+function recs(){return S.batch.txt.split('\n').map(l=>l.split(/[;\t]/).map(x=>x.trim())).filter(r=>r[0])}
+function rc(){const b=S.batch;if(!b.on)return null;const r=recs();return r[Math.min(b.i,r.length-1)]||null}
+function elHTML(e,s,pv,rc){let st=`left:${e.x}mm;top:${e.y}mm;width:${e.w}mm;height:${e.h}mm;opacity:${e.op/100};transform:rotate(${e.rot}deg);`,i='';
+if(e.t=='text'){st+=`font:${e.ital?'italic ':''}${e.bold?700:400} ${e.size}pt '${e.font}',sans-serif;color:${e.color};text-align:${e.al};letter-spacing:${e.ls}px;line-height:1.15;white-space:pre-wrap;overflow:hidden;${e.up?'text-transform:uppercase;':''}`;i=esc(sub(e.txt,rc))}
 else if(e.t=='img')i=`<div class="im" style="border-radius:${e.shape=='circle'?'50%':e.shape=='round'?'12%':0};border:${e.bw}mm solid ${e.bc}">${e.src?`<img src="${e.src}" style="object-fit:${e.fit};transform:translate(${e.ox}%,${e.oy}%) scale(${e.z/100})">`:(pv?'<b>Foto</b>':'')}</div>`;
-else if(e.t=='qr')i=`<img src="${qrURL(e.data,e.c,e.bg)}" style="width:100%;height:100%;image-rendering:pixelated;display:block">`;
+else if(e.t=='qr')i=`<img src="${qrURL(sub(e.data,rc),e.c,e.bg)}" style="width:100%;height:100%;image-rendering:pixelated;display:block">`;
 else st+=`background:${e.c};border-radius:${e.rad}mm;border:${e.bw}mm solid ${e.bc};`;
 return`<div class="el${s?' sel':''}" data-id="${e.id}" style="${st}">${i}${s?'<span class="h"></span>':''}</div>`}
-function renderCard(d,sd,pv,sk){const b=sd.bg,w=sd.wm;d.className='card';d.dataset.s=sk;
+function renderCard(d,sd,pv,sk,r){const b=sd.bg,w=sd.wm;d.className='card';d.dataset.s=sk;
 d.style.cssText=`width:${S.w}mm;height:${S.h}mm;border-radius:${S.r}mm;background:linear-gradient(${b.ang}deg,${b.c1},${b.c2})`;let h='';
 if(b.img)h+=`<div class="l" style="background:url(${b.img}) center/${b.fit} no-repeat;opacity:${b.iop/100}"></div>`;
 if(w.on)h+=w.type=='img'?(w.img?`<div class="l c"><img src="${w.img}" style="width:${w.size}%;opacity:${w.op/100};transform:rotate(${w.rot}deg)"></div>`:''):`<div class="l c"><span style="font:700 ${w.size}pt '${w.font}';color:${w.color};opacity:${w.op/100};transform:rotate(${w.rot}deg);white-space:nowrap">${esc(w.text)}</span></div>`;
-for(const e of sd.els)h+=elHTML(e,pv&&sk==cur&&e.id==sel,pv);d.innerHTML=h}
+for(const e of sd.els)h+=elHTML(e,pv&&sk==cur&&e.id==sel,pv,r);if(pv&&gdn)h+='<div class="sf"></div><div class="cx"></div><div class="cy"></div>';d.innerHTML=h}
 function draw(){const st=$('#stage');if(!st.children.length)st.innerHTML=['f','b'].map(k=>`<div><div class="sd" data-k="${k}">${k=='f'?'ANVERSO':'REVERSO'}</div><div class="cw" style="zoom:${zoom}"><div id="c${k}"></div></div></div>`).join('');
-for(const k of['f','b']){renderCard($('#c'+k),S.sides[k],1,k);st.querySelector(`.sd[data-k=${k}]`).classList.toggle('on',k==cur);st.querySelector(`.sd[data-k=${k}]`).nextSibling.style.zoom=zoom}}
-let tm;function save(){clearTimeout(tm);tm=setTimeout(()=>{try{localStorage.setItem('cred1',JSON.stringify({S,uid}))}catch(e){}},400)}
+for(const k of['f','b']){renderCard($('#c'+k),S.sides[k],1,k,rc());st.querySelector(`.sd[data-k=${k}]`).classList.toggle('on',k==cur);st.querySelector(`.sd[data-k=${k}]`).nextSibling.style.zoom=zoom;st.querySelector(`.sd[data-k=${k}]`).parentNode.style.display=vmode=='1'&&k!=cur?'none':''}}
+let tm;function snapH(){const s=JSON.stringify({S,uid});if(hist[hist.length-1]!==s){hist.push(s);if(hist.length>25)hist.shift();rd=[]}return s}
+function save(){clearTimeout(tm);tm=setTimeout(()=>{const s=snapH();try{localStorage.setItem('cred1',s)}catch(e){}},400)}
+function ld(s){const j=JSON.parse(s);S=j.S;uid=j.uid;sel=null;draw();panel();try{localStorage.setItem('cred1',s)}catch(e){}}
+function und(){clearTimeout(tm);snapH();if(hist.length>1){rd.push(hist.pop());ld(hist[hist.length-1])}}
+function red(){if(rd.length){const s=rd.pop();hist.push(s);ld(s)}}
 const root=r=>r=='s'?S:r=='d'?S.sides[cur]:gs();const gs=()=>S.sides[cur].els.find(e=>e.id==sel);
 function gp(p){const[r,...k]=p.split('.');let o=root(r);for(const x of k){if(o==null)return;o=o[x]}return o}
 function sp(p,v){const[r,...k]=p.split('.');let o=root(r);const l=k.pop();for(const x of k)o=o[x];o[l]=v}
@@ -96,7 +104,7 @@ function panel(){let h='';const sd=S.sides[cur];
 if(tab=='card')h=`<h3>Plantilla</h3><div class="row"><select id="tpl"><option value="0">Corporativa</option><option value="1">Fiesta</option><option value="2">Evento / Staff</option></select><button onclick="init(+$('#tpl').value);draw();panel();save()">Aplicar</button></div>
 <h3>Tamaño</h3><div class="row"><select id="preset"><option value="">Elegir tamaño común…</option>${Object.keys(SIZES).map(k=>`<option>${k}</option>`).join('')}</select></div>
 <div class="row">${N('s.w','Ancho (mm)',20,300)}${N('s.h','Alto (mm)',20,300)}${N('s.r','Esquinas (mm)',0,30)}</div>
-<div class="row"><label>Zoom vista<input id="zm" type="range" min="1" max="5" step=".1" value="${zoom}"></label></div>
+<div class="row"><label>Zoom vista<input id="zm" type="range" min="0.8" max="6" step=".1" value="${zoom}"></label><label>Guías y margen seguro<input id="gdc" type="checkbox" ${gdn?'checked':''}></label></div>
 <div class="row"><button onclick="swap()">⇄ Copiar diseño del anverso al reverso (fondo)</button></div>`;
 if(tab=='bg')h=`<h3>Fondo (${cur=='f'?'anverso':'reverso'})</h3><div class="row">${F('d.bg.c1','Color 1','color')}${F('d.bg.c2','Color 2','color')}</div>${Rg('d.bg.ang','Ángulo degradado',0,360)}
 <h3>Imagen de fondo</h3>${F('d.bg.img','Subir imagen','file','accept="image/*"')}${Sl('d.bg.fit','Ajuste',[['cover','Cubrir'],['contain','Contener'],['100% 100%','Estirar']])}${Rg('d.bg.iop','Opacidad',0,100)}<div class="row"><button onclick="sp('d.bg.img','');draw();save()">Quitar imagen</button></div>`;
@@ -110,11 +118,12 @@ if(e.t=='text')h+=`<label>Texto<textarea data-p="e.txt" rows="3"></textarea></la
 if(e.t=='img')h+=`${F('e.src','Subir foto / logo','file','accept="image/*"')}${Sl('e.shape','Forma',[['rect','Rectángulo'],['round','Redondeado'],['circle','Círculo']])}${Sl('e.fit','Ajuste',[['cover','Cubrir (recorta)'],['contain','Contener']])}${Rg('e.z','Zoom (recorte) %',20,400)}${Rg('e.ox','Mover X (centrar) %',-100,100)}${Rg('e.oy','Mover Y (centrar) %',-100,100)}<div class="row">${N('e.bw','Borde mm',0,5,.1)}${F('e.bc','Color borde','color')}</div>`;
 if(e.t=='qr')h+=`${F('e.data','Contenido del QR (URL, texto, ID)')}<div class="row">${F('e.c','Color QR','color')}${F('e.bg','Fondo QR','color')}</div>`;
 if(e.t=='rect')h+=`<div class="row">${F('e.c','Color','color')}${N('e.rad','Radio mm',0,100)}${N('e.bw','Borde mm',0,10,.1)}${F('e.bc','Color borde','color')}</div>`}else h+='<p style="color:var(--mu)">Toca un elemento en la vista previa o en la lista para editarlo; arrástralo para moverlo.</p>'}
+if(tab=='lot'){const b=S.batch,n=recs().length;h=`<h3>Lote de personas</h3><p style="color:var(--mu);font-size:12px">Una persona por línea: <b>Nombre;Cargo;ID;Extra</b>. En los textos y en el QR escribe {nombre} {cargo} {id} {extra} y se reemplazan por cada persona.</p><label>Lista<textarea data-p="s.batch.txt" rows="7"></textarea></label><div class="row"><label>Usar lote<input data-p="s.batch.on" type="checkbox"></label>${N('s.batch.i','Ver persona nº (desde 0)',0,Math.max(0,n-1),1)}</div><p style="color:var(--mu)">${n} personas.</p><div class="row"><button class="p" onclick="expBatch()">PDF A4 de todo el lote</button></div><p id="msg" style="color:var(--mu)"></p>`}
 if(tab=='exp')h=`<h3>Imagen PNG</h3><div class="row"><label>Resolución<select id="dpi"><option>150</option><option selected>300</option><option>600</option></select></label></div><div class="row"><button class="p" onclick="expPNG('f')">PNG anverso</button><button class="p" onclick="expPNG('b')">PNG reverso</button></div>
 <h3>PDF</h3><div class="row"><button class="p" onclick="expPDF(0)">PDF tamaño exacto (2 págs.)</button></div><div class="row"><button class="p" onclick="expPDF(1)">PDF hoja A4 con marcas de corte</button></div><p style="color:var(--mu);font-size:12px">En la hoja A4 el reverso sale espejado en columnas para imprimir a doble cara (voltear por el borde largo). Imprime al 100 %.</p>
 <h3>Proyecto</h3><div class="row"><button onclick="expJSON()">Guardar .json</button><label>Abrir .json<input id="oj" type="file" accept=".json"></label></div><p id="msg" style="color:var(--mu)"></p>`;
 $('#panel').innerHTML=h;$('#panel').querySelectorAll('[data-p]').forEach(i=>{const v=gp(i.dataset.p);if(i.type=='file')return;if(i.type=='checkbox')i.checked=!!v;else i.value=v})
-$('#tabs').innerHTML=[['card','Tarjeta'],['bg','Fondo'],['wm','Marca agua'],['el','Elementos'],['exp','Exportar']].map(t=>`<button class="${tab==t[0]?'on':''}" onclick="tab='${t[0]}';panel()">${t[1]}</button>`).join('');
+$('#tabs').innerHTML=[['card','Tarjeta'],['bg','Fondo'],['wm','Marca agua'],['el','Elementos'],['lot','Lote'],['exp','Exportar']].map(t=>`<button class="${tab==t[0]?'on':''}" onclick="tab='${t[0]}';panel()">${t[1]}</button>`).join('');
 $('#sides').innerHTML=['f','b'].map(k=>`<button class="${cur==k?'on':''}" onclick="cur='${k}';sel=null;draw();panel()">${k=='f'?'Anverso':'Reverso'}</button>`).join('')}
 function swap(){const a=S.sides.f,b=S.sides.b;b.bg=JSON.parse(JSON.stringify(a.bg));b.wm=JSON.parse(JSON.stringify(a.wm));draw();panel();save()}
 function add(t){const e={text:T({txt:'Nuevo texto',x:5,y:5}),img:I({x:5,y:5}),qr:Q({x:5,y:5}),rect:R({x:5,y:5,w:30,h:10})}[t];S.sides[cur].els.push(e);sel=e.id;tab='el';draw();panel();save()}
@@ -122,8 +131,9 @@ function act(a){const L=S.sides[cur].els,i=L.findIndex(e=>e.id==sel),e=L[i];if(a
 if(a=='up'){L.push(L.splice(i,1)[0])}if(a=='dn'){L.unshift(L.splice(i,1)[0])}if(a=='cx')e.x=+((S.w-e.w)/2).toFixed(2);if(a=='cy')e.y=+((S.h-e.h)/2).toFixed(2);draw();panel();save()}
 function loadImg(f,cb){const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const m=1400,k=Math.min(1,m/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);cb(/png|svg|webp|gif/.test(f.type)?c.toDataURL():c.toDataURL('image/jpeg',.9))};im.src=r.result};r.readAsDataURL(f)}
 $('#panel').addEventListener('input',e=>{const t=e.target,p=t.dataset.p;
-if(t.id=='preset'){const v=SIZES[t.value];if(v){S.w=v[0];S.h=v[1];draw();panel();save()}return}
+if(t.id=='preset'){const v=SIZES[t.value];if(v){S.w=v[0];S.h=v[1];fit();panel();save()}return}
 if(t.id=='zm'){zoom=+t.value;draw();return}
+if(t.id=='gdc'){gdn=t.checked?1:0;draw();return}
 if(t.id=='oj'){const f=t.files[0];if(f)f.text().then(x=>{const j=JSON.parse(x);S=j.S;uid=j.uid;sel=null;draw();panel();save()});return}
 if(!p)return;if(t.type=='file'){const f=t.files[0];if(f)loadImg(f,d=>{sp(p,d);draw();save();panel()});return}
 sp(p,t.type=='checkbox'?+t.checked:(t.type=='number'||t.type=='range')?+t.value:t.value);draw();save()});
@@ -132,11 +142,21 @@ let dr=null;$('#stage').addEventListener('pointerdown',e=>{const sdh=e.target.cl
 const el=e.target.closest('.el'),cd=e.target.closest('.card');if(!cd)return;if(!el){cur=cd.dataset.s;sel=null;draw();panel();return}
 cur=cd.dataset.s;sel=+el.dataset.id;const o=gs();dr={rs:e.target.classList.contains('h'),sx:e.clientX,sy:e.clientY,x:o.x,y:o.y,w:o.w,h:o.h};draw();tab=tab=='card'||tab=='exp'?'el':tab;panel();e.preventDefault()});
 addEventListener('pointermove',e=>{if(!dr)return;const o=gs(),dx=(e.clientX-dr.sx)/(MM*zoom),dy=(e.clientY-dr.sy)/(MM*zoom),r=v=>Math.round(v*2)/2;
-if(dr.rs){o.w=Math.max(2,r(dr.w+dx));o.h=Math.max(2,r(dr.h+dy))}else{o.x=r(dr.x+dx);o.y=r(dr.y+dy)}draw()});
+if(dr.rs){o.w=Math.max(2,r(dr.w+dx));o.h=Math.max(2,r(dr.h+dy))}else{o.x=r(dr.x+dx);o.y=r(dr.y+dy);const cx=(S.w-o.w)/2,cy=(S.h-o.h)/2;if(Math.abs(o.x-cx)<1)o.x=+cx.toFixed(2);if(Math.abs(o.y-cy)<1)o.y=+cy.toFixed(2)}draw()});
 addEventListener('pointerup',()=>{if(dr){dr=null;panel();save()}});
+function fit(){const st=$('#stage'),n=vmode=='1'?1:2,aw=st.clientWidth-(n+1)*16,ah=st.clientHeight-56;zoom=Math.max(.8,Math.min(6,+Math.min(aw/(n*S.w*MM),ah/(S.h*MM)).toFixed(1)));draw();const z=$('#zm');if(z)z.value=zoom}
+function cfg(){document.body.classList.toggle('nocfg');setTimeout(fit,60)}
+function marks(p,x,y,W,H){const q=2;[[x,y],[x+W,y],[x,y+H],[x+W,y+H]].forEach(([a,d],i)=>{const sx=i%2?1:-1,sy=i<2?-1:1;p.line(a,d,a+sx*q,d);p.line(a,d,a,d+sy*q)})}
+async function expBatch(){const L=recs();if(!L.length){msg('Agrega personas a la lista.');return}msg('Generando '+L.length*2+' imágenes, espera…');const W=S.w,H=S.h,g=4,m=8,cols=Math.max(1,Math.floor((218-2*m+g)/(W+g))),rows=Math.max(1,Math.floor((297-2*m+g)/(H+g))),per=cols*rows,ox=(210-(cols*W+(cols-1)*g))/2,oy=(297-(rows*H+(rows-1)*g))/2,p=new window.jspdf.jsPDF({unit:'mm',format:'a4'});let first=1;
+for(let s=0;s<L.length;s+=per){const ch=L.slice(s,s+per),im={f:[],b:[]};for(const k of['f','b'])for(const r of ch)im[k].push((await snap(S.sides[k],200,r)).toDataURL('image/png'));
+for(const k of['f','b']){if(!first)p.addPage();first=0;p.setDrawColor(120);p.setLineWidth(.1);ch.forEach((r,n)=>{const c=n%cols,rw=Math.floor(n/cols),x=ox+(k=='b'?cols-1-c:c)*(W+g),y=oy+rw*(H+g);p.addImage(im[k][n],'PNG',x,y,W,H);marks(p,x,y,W,H)})}}
+await sv('credenciales-lote.pdf',p.output('blob'))}
+addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;if(e.ctrlKey||e.metaKey){if(e.key=='z'){und();e.preventDefault()}if(e.key=='y'){red();e.preventDefault()}return}
+const o=sel&&gs();if(!o)return;const s=e.shiftKey?2:.5,k=e.key;if(k=='Delete'||k=='Backspace')act('del');else if(k.startsWith('Arrow')){if(k=='ArrowLeft')o.x-=s;if(k=='ArrowRight')o.x+=s;if(k=='ArrowUp')o.y-=s;if(k=='ArrowDown')o.y+=s;draw();save()}else return;e.preventDefault()});
+$('#stage').addEventListener('dblclick',e=>{if(e.target.closest('.el')){tab='el';panel();const t=$('#panel textarea');if(t){t.focus();t.select()}}});
 function th(){const d=document.documentElement,dk=d.dataset.theme?d.dataset.theme=='dark':matchMedia('(prefers-color-scheme:dark)').matches;d.dataset.theme=dk?'light':'dark'}
 function guide(v){$('#gd').style.display=v?'flex':'none';if(!v)try{localStorage.setItem('cred1g','1')}catch(e){}}
-async function snap(sd,dpi){const c=document.createElement('div');c.style.cssText='position:fixed;left:-99999px;top:0';const d=document.createElement('div');c.appendChild(d);document.body.appendChild(c);renderCard(d,sd,0,'x');await document.fonts.ready;
+async function snap(sd,dpi,r){const c=document.createElement('div');c.style.cssText='position:fixed;left:-99999px;top:0';const d=document.createElement('div');c.appendChild(d);document.body.appendChild(c);renderCard(d,sd,0,'x',r===undefined?rc():r);await document.fonts.ready;
 const cv=await html2canvas(d,{scale:dpi/96,backgroundColor:null,useCORS:true});c.remove();return cv}
 const msg=t=>{const m=$('#msg');if(m)m.textContent=t};
 async function sv(name,blob){const dl=await claude.use('downloads');if(!dl){msg('La descarga no está disponible en esta vista.');return}try{await dl.save({filename:name,data:blob});msg('Listo: '+name)}catch(e){msg('No se guardó ('+(e.code||'error')+').')}}
@@ -147,5 +167,5 @@ else{const pw=210,ph=297,g=4,m=8,cols=Math.max(1,Math.floor((pw-2*m+g)/(W+g))),r
 for(let pg=0;pg<2;pg++){if(pg)p.addPage();p.setDrawColor(120);p.setLineWidth(.1);for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const x=ox+(pg?cols-1-c:c)*(W+g),y=oy+r*(H+g);p.addImage(pg?b:f,'PNG',x,y,W,H);const q=2;[[x,y],[x+W,y],[x,y+H],[x+W,y+H]].forEach(([a,d],i)=>{const sx=i%2?1:-1,sy=i<2?-1:1;p.line(a,d,a+sx*q,d);p.line(a,d,a,d+sy*q)})}}}
 await sv(sheet?'credenciales-A4.pdf':'credencial.pdf',p.output('blob'))}
 function expJSON(){sv('credencial.json',new Blob([JSON.stringify({S,uid})],{type:'application/json'}))}
-draw();panel();try{if(!localStorage.getItem('cred1g'))guide(1)}catch(e){guide(1)}
+draw();panel();fit();hist.push(JSON.stringify({S,uid}));try{if(!localStorage.getItem('cred1g'))guide(1)}catch(e){guide(1)}
 </script></body></html>
